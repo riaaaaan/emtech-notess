@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>transparent album · EmTech notes</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        /* body completely transparent — only the book and controls are visible */
+        body {
+            min-height: 100vh;
+            background: transparent;  /* fully transparent background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+            padding: 16px;
+        }
+        .book-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2rem;
+        }
+        /* main book – no background, only the book itself with a drop shadow */
+        .book {
+            position: relative;
+            width: 1000px;
+            height: 700px;
+            perspective: 3600px;
+            /* subtle shadow so book stands out on any background */
+            filter: drop-shadow(0 25px 25px rgba(0,0,0,0.25));
+        }
+        /* spine with solid color (still part of the book object) */
+        .book::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 56px;
+            height: 100%;
+            background: #1f3f55;        /* solid spine – part of the book */
+            border-radius: 10px 0 0 10px;
+            box-shadow: inset -4px 0 10px #0b202b;
+            z-index: 20;
+            border-right: 3px solid #477a9e;
+            background-image: linear-gradient(145deg, #1f3f55 0%, #2b5470 100%);
+        }
+        /* side heading – EmTech Notes (only text on the whole book) */
+        .spine-heading {
+            position: absolute;
+            left: 2px;
+            top: 50%;
+            transform: rotate(-90deg) translateX(-50%);
+            transform-origin: left top;
+            color: #cde1f0;
+            font-size: 2.2rem;
+            letter-spacing: 6px;
+            white-space: nowrap;
+            z-index: 30;
+            font-weight: 600;
+            text-shadow: 0 2px 5px #02131e;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+            background: rgba(20, 50, 70, 0.3); /* semi-transparent background for readability */
+            padding: 6px 22px;
+            border-radius: 50px;
+            backdrop-filter: blur(3px);
+            border: 1px solid #7aa9cc80;
+            pointer-events: none;
+        }
+        /* spread */
+        .spread {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+        }
+        /* page – pure white background (as paper), only picture */
+        .page {
+            position: absolute;
+            width: 50%;
+            height: 100%;
+            top: 0;
+            background: white;           /* page surface – opaque white */
+            box-shadow: 0 0 0 1px #bfb5a3, inset 0 0 0 2px #fdfbf7;
+            transition: transform 0.85s cubic-bezier(0.33, 1, 0.48, 1);
+            transform-style: preserve-3d;
+            overflow: hidden;
+        }
+        .page.left {
+            left: 56px;                     /* after spine */
+            width: calc(50% - 56px);
+            border-radius: 0 12px 12px 0;
+            transform-origin: right center;
+            border-right: 3px solid #9b8c78;
+        }
+        .page.right {
+            left: 50%;
+            width: calc(50% - 0px);
+            border-radius: 12px 0 0 12px;
+            transform-origin: left center;
+            border-left: 3px solid #9b8c78;
+        }
+        /* flipped states – realistic rotation */
+        .page.left-flipped {
+            transform: rotateY(-174deg) translateZ(8px);
+            box-shadow: -30px 28px 36px rgba(0,0,0,0.3);
+        }
+        .page.right-flipped {
+            transform: rotateY(174deg) translateZ(8px);
+            box-shadow: 30px 28px 36px rgba(0,0,0,0.3);
+        }
+        /* picture frame – only image, no text */
+        .picture-frame {
+            width: 100%;
+            height: 100%;
+            padding: 16px;               /* white border around picture */
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+        }
+        .page-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;          /* show entire image without cropping */
+            display: block;
+            background: #f2ede5;          /* neutral fallback while loading */
+            border: 1px solid #e5d7c5;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            pointer-events: none;
+        }
+        /* controls – semi‑transparent so background shows through */
+        .nav-panel {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            background: rgba(245, 240, 235, 0.7); /* glass effect */
+            backdrop-filter: blur(8px);
+            padding: 12px 40px;
+            border-radius: 70px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        .nav-btn {
+            background: rgba(170, 155, 140, 0.85);
+            border: none;
+            color: #1e2f3a;
+            font-size: 2.6rem;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #6b5f53, 0 10px 18px rgba(0,0,0,0.15);
+            transition: 0.06s linear;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+        .nav-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #6b5f53, 0 5px 12px rgba(0,0,0,0.1);
+        }
+        .nav-btn:disabled {
+            opacity: 0.4;
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #6b5f53;
+            pointer-events: none;
+        }
+        .page-indicator {
+            font-size: 1.5rem;
+            background: rgba(255, 250, 240, 0.8);
+            backdrop-filter: blur(4px);
+            padding: 8px 40px;
+            border-radius: 60px;
+            box-shadow: inset 0 0 0 2px #d6cdc0, 0 6px 12px rgba(0,0,0,0.1);
+            color: #1f3b4b;
+            font-weight: 500;
+            min-width: 150px;
+            text-align: center;
+            border: 1px solid white;
+        }
+        /* optional: remove any extra background that could appear */
+        html {
+            background: transparent;
+        }
+    </style>
+</head>
+<body>
+<div class="book-wrapper">
+    <div class="book">
+        <!-- EmTech Notes heading on spine (only visible text on the book) -->
+        <div class="spine-heading">⚡ EMTECH NOTES ⚡</div>
+
+        <div class="spread" id="spread">
+            <!-- left page container -->
+            <div class="page left" id="leftPage">
+                <div class="picture-frame" id="leftFrame">
+                    <img class="page-img" id="leftImg" src="" alt="lecture">
+                </div>
+            </div>
+            <!-- right page container -->
+            <div class="page right" id="rightPage">
+                <div class="picture-frame" id="rightFrame">
+                    <img class="page-img" id="rightImg" src="" alt="lecture">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="nav-panel">
+        <button class="nav-btn" id="prevBtn" title="previous">◀</button>
+        <span class="page-indicator" id="pageIndicator">1 | 2</span>
+        <button class="nav-btn" id="nextBtn" title="next">▶</button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ----------------------------------------------------------------
+        //  YOUR 11 LECTURE IMAGES – REPLACE WITH YOUR ACTUAL FILE PATHS
+        // ----------------------------------------------------------------
+        // If images are in the same folder as this HTML file, just use the filename:
+        const imageList = [
+            "photo_6159015340948524615_y.jpg",   // 9th Quarter
+            "photo_6159015340948524616_y.jpg",   // Web Structure
+            "photo_6159015340948524614_y.jpg",   // let applications
+            "photo_6159015340948524612_y.jpg",   // Powerpoint / platforms
+            "photo_6159015340948524613_y.jpg",   // Mapping / ICT
+            "photo_6159015340948524617_y.jpg",   // 3rd lecture / WWW
+            "photo_6159015340948524618_y.jpg",   // Web 2.0 features
+            "photo_6159015340948524619_y.jpg",   // Netiquette
+            "photo_6159015340948524620_y.jpg",   // Types of threats
+            "photo_6159015340948524621_y.jpg",   // Hardware / search
+            "photo_6159015340948524622_y.jpg"    // Word / formatting
+        ];
+
+        // If you placed images in an "images" subfolder, use:
+        // "images/photo_6159015340948524615_y.jpg", etc.
+
+        const totalPages = imageList.length;  // 11
+
+        // current left page index (even: 0,2,4,6,8,10)
+        let currentLeftIndex = 0;
+
+        // DOM elements
+        const leftImg = document.getElementById('leftImg');
+        const rightImg = document.getElementById('rightImg');
+        const leftPageEl = document.getElementById('leftPage');
+        const rightPageEl = document.getElementById('rightPage');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const indicator = document.getElementById('pageIndicator');
+
+        // set image src
+        function setImage(imgElement, index) {
+            if (index >= totalPages) {
+                // blank white page (no picture)
+                imgElement.src = 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'500\' viewBox=\'0 0 400 500\'%3E%3Crect width=\'400\' height=\'500\' fill=\'%23ffffff\'/%3E%3C/svg%3E';
+                return;
+            }
+            // use the actual image file – add cache-busting query to force reload if needed
+            imgElement.src = imageList[index] + '?t=' + Date.now();
+        }
+
+        // update both pages
+        function updateSpread() {
+            const leftIdx = currentLeftIndex;
+            const rightIdx = currentLeftIndex + 1;
+
+            setImage(leftImg, leftIdx);
+            setImage(rightImg, rightIdx);
+
+            // remove any flip classes
+            leftPageEl.classList.remove('left-flipped', 'right-flipped');
+            rightPageEl.classList.remove('left-flipped', 'right-flipped');
+
+            // update indicator (1‑based page numbers)
+            const leftNum = leftIdx + 1;
+            const rightNum = (rightIdx < totalPages) ? rightIdx + 1 : '—';
+            indicator.innerText = `${leftNum} | ${rightNum}`;
+
+            // enable/disable navigation
+            prevBtn.disabled = (currentLeftIndex <= 0);
+            nextBtn.disabled = (currentLeftIndex + 2 >= totalPages);
+        }
+
+        // flipping control
+        let isFlipping = false;
+
+        function nextSpread() {
+            if (isFlipping || currentLeftIndex + 2 >= totalPages) return;
+            isFlipping = true;
+
+            leftPageEl.classList.add('left-flipped');
+            rightPageEl.classList.add('right-flipped');
+
+            setTimeout(() => {
+                currentLeftIndex += 2;
+                updateSpread();
+
+                // force reflow
+                void leftPageEl.offsetWidth;
+                leftPageEl.classList.remove('left-flipped', 'right-flipped');
+                rightPageEl.classList.remove('left-flipped', 'right-flipped');
+
+                setTimeout(() => { isFlipping = false; }, 100);
+            }, 800); // matches transition
+        }
+
+        function prevSpread() {
+            if (isFlipping || currentLeftIndex <= 0) return;
+            isFlipping = true;
+
+            leftPageEl.classList.add('left-flipped');
+            rightPageEl.classList.add('right-flipped');
+
+            setTimeout(() => {
+                currentLeftIndex -= 2;
+                updateSpread();
+
+                void leftPageEl.offsetWidth;
+                leftPageEl.classList.remove('left-flipped', 'right-flipped');
+                rightPageEl.classList.remove('left-flipped', 'right-flipped');
+
+                setTimeout(() => { isFlipping = false; }, 100);
+            }, 800);
+        }
+
+        // initial render
+        updateSpread();
+
+        // event listeners
+        prevBtn.addEventListener('click', prevSpread);
+        nextBtn.addEventListener('click', nextSpread);
+
+        // keyboard navigation
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                if (!nextBtn.disabled && !isFlipping) nextSpread();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                if (!prevBtn.disabled && !isFlipping) prevSpread();
+            }
+        });
+
+        // ----------------------------------------------------------------
+        //  INSTRUCTIONS:
+        //  Place your 11 JPG files in the same folder as this HTML file.
+        //  The filenames in 'imageList' must match exactly.
+        //  No background, only the book and controls are visible.
+        // ----------------------------------------------------------------
+    })();
+</script>
+</body>
+</html>
